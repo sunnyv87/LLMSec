@@ -1,0 +1,43 @@
+[project]
+name = "aegisai-monorepo"
+version = "2026.4.0"
+description = "AegisAI — Enterprise AI Security & Red Teaming Platform (TechD)"
+requires-python = ">=3.12"
+
+[tool.uv.workspace]
+members = [
+    "libs/aegisai-core",
+    "services/scanner",
+    "services/attack",
+    "services/eval",
+    "services/orchestrator",
+    "services/normalizer",
+    "services/risk_scoring",
+    "services/finding_store",
+    "services/api_gateway",
+    "services/identity",
+    "services/tenant",
+]
+
+[tool.uv.sources]
+aegisai-core = { workspace = true }
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+extend-exclude = ["migrations/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["libs", "services"]
+addopts = "-q"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+ignore_missing_imports = true
+exclude = ["migrations/"]

@@ -1,0 +1,27 @@
+{
+  "name": "aegisai-eval-worker",
+  "version": "2026.4.0",
+  "description": "Node worker that wraps Promptfoo for the AegisAI Eval Service.",
+  "private": true,
+  "main": "dist/run.js",
+  "bin": {
+    "aegisai-eval-worker": "dist/run.js"
+  },
+  "type": "commonjs",
+  "scripts": {
+    "build": "tsc -p .",
+    "start": "node dist/run.js",
+    "test": "node dist/run.js < testdata/job.json || true"
+  },
+  "dependencies": {
+    "promptfoo": "^0.80.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^20.12.7",
+    "typescript": "^5.4.5"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

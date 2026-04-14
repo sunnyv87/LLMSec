@@ -1,0 +1,10 @@
+{{- if .Values.global.tenantIsolation.networkPolicy -}}
+# Default deny-all: each service's own policy opens only the paths it needs.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "aegisai.fullname" . }}-deny-all
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+{{- end -}}

@@ -1,0 +1,164 @@
+# Default values for the AegisAI Helm chart.
+# Customise per cell / per customer via `values-<cell>.yaml` overrides.
+
+global:
+  image:
+    registry: ghcr.io/techd
+    pullPolicy: IfNotPresent
+    pullSecrets: []
+  env: production
+  cellId: cell-prod-use-1
+  region: us-east-1
+  tenantIsolation:
+    gVisor: true          # adversarial workers require gVisor on the node pool
+    networkPolicy: true
+    istioAuthorization: true
+
+postgres:
+  # Managed DB in prod — set `host` and leave `deploy: false`.
+  deploy: false
+  host: aegis-postgres.svc.cluster.local
+  port: 5432
+  database: aegis
+  user: aegis
+  appRole: aegis_app
+  existingSecret: aegisai-postgres
+
+kafka:
+  deploy: false
+  bootstrap: kafka-bootstrap:9092
+  tlsEnabled: true
+
+redis:
+  deploy: false
+  url: redis://aegis-redis:6379/0
+
+s3:
+  bucket: aegisai-prod-use-1
+  region: us-east-1
+  endpoint: ""  # cloud S3
+
+temporal:
+  host: temporal-frontend:7233
+  namespace: aegisai
+  taskQueue: aegisai-redteam
+
+kms:
+  provider: aws-kms
+  kekArn: arn:aws:kms:us-east-1:000000000000:key/REPLACE-ME
+
+# -----------------------------------------------------------------------------
+# Per-service values
+# -----------------------------------------------------------------------------
+services:
+  apiGateway:
+    enabled: true
+    image:
+      name: aegisai/api-gateway
+      tag: "2026.4.0"
+    replicas: 3
+    resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { cpu: 500m, memory: 256Mi } }
+
+  identity:
+    enabled: true
+    image: { name: aegisai/identity, tag: "2026.4.0" }
+    replicas: 3
+
+  tenant:
+    enabled: true
+    image: { name: aegisai/tenant, tag: "2026.4.0" }
+    replicas: 2
+
+  scanner:
+    enabled: true
+    image: { name: aegisai/scanner, tag: "2026.4.0" }
+    replicas: 4
+    resources: { requests: { cpu: 500m, memory: 1Gi }, limits: { cpu: 2, memory: 4Gi } }
+    env:
+      GARAK_PLUGIN_PATH: /opt/aegisai/garak_plugins
+    keda:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 40
+      kafkaLagThreshold: 200
+      topicPrefix: tenant..*.garak.raw.report
+
+  attack:
+    enabled: true
+    image: { name: aegisai/attack, tag: "2026.4.0" }
+    replicas: 4
+    runtimeClassName: gvisor
+    egressAllowlistConfigMap: aegisai-egress-allowlist
+    resources: { requests: { cpu: 500m, memory: 1Gi }, limits: { cpu: 2, memory: 4Gi } }
+    keda:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 32
+      kafkaLagThreshold: 200
+
+  eval:
+    enabled: true
+    image: { name: aegisai/eval, tag: "2026.4.0" }
+    replicas: 3
+    resources: { requests: { cpu: 500m, memory: 1Gi }, limits: { cpu: 2, memory: 2Gi } }
+
+  orchestrator:
+    enabled: true
+    image: { name: aegisai/orchestrator, tag: "2026.4.0" }
+    replicas: 3
+    temporalWorker:
+      enabled: true
+      replicas: 4
+
+  normalizer:
+    enabled: true
+    image: { name: aegisai/normalizer, tag: "2026.4.0" }
+    replicas: 4
+    keda:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 24
+      kafkaLagThreshold: 500
+
+  riskScoring:
+    enabled: true
+    image: { name: aegisai/risk, tag: "2026.4.0" }
+    replicas: 3
+
+  findingStore:
+    enabled: true
+    image: { name: aegisai/finding-store, tag: "2026.4.0" }
+    replicas: 3
+    resources: { requests: { cpu: 250m, memory: 512Mi }, limits: { cpu: 2, memory: 2Gi } }
+
+ingress:
+  enabled: true
+  className: istio
+  hosts:
+    - host: api.aegisai.techd.com
+      paths:
+        - path: /
+          pathType: Prefix
+          service: api-gateway
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile: { type: RuntimeDefault }
+
+containerSecurityContext:
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities: { drop: [ALL] }
+
+autoscaling:
+  enabled: true
+  minReplicasFactor: 1
+  maxReplicasFactor: 4
+
+observability:
+  prometheus: true
+  otelCollector: otel-collector.monitoring.svc:4317
+  grafanaDashboards: true

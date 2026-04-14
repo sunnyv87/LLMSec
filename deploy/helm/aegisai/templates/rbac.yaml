@@ -1,0 +1,9 @@
+{{- range $svc := list "scanner" "attack" "eval" "orchestrator" "normalizer" "risk-scoring" "finding-store" "api-gateway" "identity" "tenant" }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "aegisai.fullname" $ }}-{{ $svc }}
+  labels:
+    {{- include "aegisai.labels" $ | nindent 4 }}
+---
+{{- end }}

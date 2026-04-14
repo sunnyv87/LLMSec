@@ -1,0 +1,75 @@
+{{- if .Values.services.scanner.enabled -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "aegisai.fullname" . }}-scanner
+  labels:
+    {{- include "aegisai.labels" . | nindent 4 }}
+    aegisai.techd.com/service: scanner
+spec:
+  replicas: {{ .Values.services.scanner.replicas }}
+  selector:
+    matchLabels:
+      aegisai.techd.com/service: scanner
+  template:
+    metadata:
+      labels:
+        {{- include "aegisai.labels" . | nindent 8 }}
+        aegisai.techd.com/service: scanner
+    spec:
+      serviceAccountName: {{ include "aegisai.fullname" . }}-scanner
+      securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: scanner
+          image: {{ include "aegisai.image" (dict "Values" .Values "svc" "scanner") }}
+          imagePullPolicy: {{ .Values.global.image.pullPolicy }}
+          ports: [{ containerPort: 8001 }]
+          securityContext: {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          env:
+            {{- include "aegisai.env" . | nindent 12 }}
+            {{- range $k, $v := .Values.services.scanner.env }}
+            - name: {{ $k }}
+              value: {{ $v | quote }}
+            {{- end }}
+          resources: {{- toYaml .Values.services.scanner.resources | nindent 12 }}
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8001 }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: 8001 }
+            periodSeconds: 30
+          volumeMounts:
+            - name: garak-plugins
+              mountPath: /opt/aegisai/garak_plugins
+      volumes:
+        - name: garak-plugins
+          configMap:
+            name: {{ include "aegisai.fullname" . }}-garak-plugins
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "aegisai.fullname" . }}-scanner
+spec:
+  selector: { aegisai.techd.com/service: scanner }
+  ports: [{ port: 80, targetPort: 8001, name: http }]
+{{- if .Values.services.scanner.keda.enabled }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ include "aegisai.fullname" . }}-scanner
+spec:
+  scaleTargetRef:
+    name: {{ include "aegisai.fullname" . }}-scanner
+  minReplicaCount: {{ .Values.services.scanner.keda.minReplicas }}
+  maxReplicaCount: {{ .Values.services.scanner.keda.maxReplicas }}
+  triggers:
+    - type: kafka
+      metadata:
+        bootstrapServers: {{ .Values.kafka.bootstrap }}
+        consumerGroup: aegisai-scanner
+        topic: {{ .Values.services.scanner.keda.topicPrefix }}
+        lagThreshold: "{{ .Values.services.scanner.keda.kafkaLagThreshold }}"
+{{- end }}
+{{- end -}}

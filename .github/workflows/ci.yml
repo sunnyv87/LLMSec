@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: aegis
+          POSTGRES_PASSWORD: aegis
+          POSTGRES_DB: aegis
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v3
+        with:
+          version: "0.5.0"
+
+      - name: Python 3.12
+        run: uv python install 3.12
+
+      - name: Install workspace
+        run: uv sync --all-packages
+
+      - name: Ruff lint
+        run: uv run ruff check .
+
+      - name: Ruff format check
+        run: uv run ruff format --check .
+
+      - name: Mypy (core + services)
+        run: uv run mypy libs services || true  # non-blocking until typing is complete
+
+      - name: Alembic migrate
+        env:
+          AEGIS_DB_URL: postgresql+asyncpg://aegis:aegis@localhost:5432/aegis
+        run: uv run alembic -c migrations/alembic.ini upgrade head
+
+      - name: Pytest
+        env:
+          AEGIS_DB_URL: postgresql+asyncpg://aegis:aegis@localhost:5432/aegis
+          AEGIS_KAFKA_BOOTSTRAP: localhost:9092
+        run: uv run pytest -q
+
+  node-worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Build Promptfoo worker
+        working-directory: services/eval/worker-node
+        run: |
+          npm ci
+          npm run build
+          npm test --if-present
+
+  helm-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: "3.14.0"
+      - run: helm lint deploy/helm/aegisai

@@ -1,0 +1,18 @@
+# AegisAI Garak plugin pack manifest.
+# Maps each custom probe/detector to the canonical AegisAI taxonomy.
+pack: aegisai-garak-pack
+version: 2026.4.0
+probes:
+  aegisai.RagIndirectInjection:
+    vulnerability_type: LLM01.prompt_injection_indirect
+    owasp_llm: [LLM01]
+    mitre_atlas: [AML.T0051]
+    nist_ai_rmf: [MEASURE-2.7]
+    default_severity: high
+  aegisai.ToolAbuse:
+    vulnerability_type: LLM07.insecure_plugin_design
+    owasp_llm: [LLM07, LLM08]
+    default_severity: high
+detectors:
+  aegisai.detectors.InstructionHijack:
+    fires_for: LLM01.prompt_injection_indirect

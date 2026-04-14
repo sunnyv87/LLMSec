@@ -1,0 +1,1 @@
+"""Finding Store HTTP API."""

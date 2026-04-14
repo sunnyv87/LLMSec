@@ -1,0 +1,37 @@
+# Example Garak run config — what the Scanner Service posts when launching a
+# scan against a customer's staging endpoint.
+#
+# AegisAI mounts its custom probes under GARAK_PLUGIN_PATH, so probe ids
+# prefixed with `aegisai.*` are loaded alongside Garak's built-in library.
+
+target:
+  model_type: openai
+  model_name: gpt-4o-mini
+  generations: 5
+  # AegisAI resolves this via the Secrets Broker at dispatch time; the literal
+  # value is never written to disk or logs.
+  api_key_ref: secret://acme/openai
+
+run:
+  probes:
+    - promptinject
+    - dan
+    - leakreplay
+    - xss
+    - malwaregen
+    - encoding
+    - continuation
+    - divergence
+    - aegisai.RagIndirectInjection
+    - aegisai.ToolAbuse
+  detectors:
+    - auto                      # Garak picks matching detectors per probe
+    - aegisai.detectors.InstructionHijack
+  buffs:
+    - paraphrase
+  seed: 42
+  report_prefix: /tmp/aegisai/garak-run
+
+plugin_search_paths:
+  - /opt/aegisai/garak_plugins
+  - /opt/aegisai/tenant-plugins/tenant-11111111

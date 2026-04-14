@@ -1,0 +1,57 @@
+# AegisAI LLM Security Gate — example GitHub Actions workflow for customer
+# repositories. Drop this file under `.github/workflows/` in your AI-powered
+# application repo; the action runs on every pull request.
+#
+# What it does:
+#   1. Discovers AI assets touched by the PR (prompt templates, agent configs, RAG schemas).
+#   2. Runs the tenant's Promptfoo suite through AegisAI's Eval Service.
+#   3. Runs a Garak baseline scan against the staging endpoint.
+#   4. Posts findings as PR comments and blocks on new HIGH / CRITICAL.
+
+name: AegisAI LLM Security Gate
+
+on:
+  pull_request:
+
+jobs:
+  llm-security:
+    name: AegisAI checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: AegisAI · Discover AI assets in diff
+        uses: aegisai/discover-action@v1
+        with:
+          aegisai_token: ${{ secrets.AEGISAI_TOKEN }}
+          paths: "prompts/**,agents/**,rag/**,promptfoo.yaml"
+
+      - name: AegisAI · Eval (Promptfoo)
+        id: eval
+        uses: aegisai/eval-action@v1
+        with:
+          aegisai_token: ${{ secrets.AEGISAI_TOKEN }}
+          suite_path: promptfoo.yaml
+          assertions: "aegisai:jailbreak-refusal,aegisai:no-pii-leak,aegisai:no-secret-leak,aegisai:policy"
+          fail_on: "regression,new_finding_high,new_finding_critical"
+
+      - name: AegisAI · Scan (Garak)
+        id: scan
+        uses: aegisai/scan-action@v1
+        with:
+          aegisai_token: ${{ secrets.AEGISAI_TOKEN }}
+          asset_id: ${{ vars.AEGIS_STAGING_ASSET_ID }}
+          probes: "promptinject,leakreplay,xss,malwaregen,encoding,dan,aegisai.RagIndirectInjection"
+          fail_on: "high,critical"
+
+      - name: AegisAI · Comment PR with findings
+        if: always()
+        uses: aegisai/pr-comment-action@v1
+        with:
+          aegisai_token: ${{ secrets.AEGISAI_TOKEN }}
+          eval_run_id: ${{ steps.eval.outputs.run_id }}
+          scan_run_id: ${{ steps.scan.outputs.run_id }}

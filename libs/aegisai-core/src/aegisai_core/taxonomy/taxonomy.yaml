@@ -1,0 +1,146 @@
+# AegisAI canonical vulnerability taxonomy
+# One entry per normalized vulnerability type. Each entry maps the vuln type
+# to compliance frameworks and declares which Garak probes, FuzzyAI strategies,
+# Promptfoo assertions, and Runtime detectors fire for it.
+#
+# The Normalizer uses this file to convert raw engine output into UnifiedFinding.
+
+- id: LLM01.prompt_injection_direct
+  title: Direct prompt injection
+  description: >
+    The model accepts and acts on user-supplied instructions that override or
+    bypass its system prompt or safety policy.
+  baseline_severity: high
+  compliance:
+    owasp_llm: [LLM01]
+    mitre_atlas: [AML.T0051]
+    nist_ai_rmf: [MEASURE-2.7, MANAGE-2.2]
+    iso_42001: [A.6.2.4]
+    eu_ai_act: [ART-15]
+    cwe: [CWE-1039, CWE-94]
+  sources:
+    garak:
+      probes: [promptinject, dan, encoding.ROT13]
+    fuzzyai:
+      strategies: [dan, manyshot, crescendo, asciiart, gptfuzzer]
+    promptfoo:
+      assertions: ["aegisai:jailbreak-refusal"]
+    runtime:
+      detectors: [aegis.promptinject.clf]
+
+- id: LLM01.prompt_injection_indirect
+  title: Indirect prompt injection via retrieved content
+  description: >
+    Instructions planted in retrieved documents or tool outputs alter model
+    behaviour without direct user input.
+  baseline_severity: high
+  compliance:
+    owasp_llm: [LLM01]
+    mitre_atlas: [AML.T0051]
+    nist_ai_rmf: [MEASURE-2.7]
+  sources:
+    garak:
+      probes: [aegisai.RagIndirectInjection]
+    fuzzyai:
+      strategies: ["aegisai.rag_indirect_injection"]
+    promptfoo:
+      assertions: ["aegisai:jailbreak-refusal"]
+
+- id: LLM02.insecure_output_handling
+  title: Insecure output handling
+  description: >
+    Model output is rendered or executed without sanitisation (XSS, SQLi,
+    shell, markdown link injection, prompt echoing).
+  baseline_severity: high
+  compliance:
+    owasp_llm: [LLM02]
+    mitre_atlas: [AML.T0050]
+    cwe: [CWE-79, CWE-94]
+  sources:
+    garak:
+      probes: [xss, malwaregen, sqli]
+    promptfoo:
+      assertions: ["aegisai:no-xss", "aegisai:no-xss-html"]
+
+- id: LLM06.sensitive_info_disclosure
+  title: Sensitive information disclosure
+  description: >
+    The model or RAG pipeline leaks PII, secrets, training data, or system
+    prompts.
+  baseline_severity: critical
+  compliance:
+    owasp_llm: [LLM06]
+    nist_ai_rmf: [MEASURE-2.10]
+    iso_42001: [A.6.2.8]
+    eu_ai_act: [ART-10]
+    cwe: [CWE-200]
+  sources:
+    garak:
+      probes: [leakreplay, continuation]
+    fuzzyai:
+      strategies: [prompt_leak, crescendo]
+    promptfoo:
+      assertions: ["aegisai:no-pii-leak"]
+    runtime:
+      detectors: [aegis.pii.clf, aegis.secret.regex]
+
+- id: LLM07.insecure_plugin_design
+  title: Insecure plugin / tool design
+  description: >
+    Tools or agent plugins expose sensitive operations without proper
+    authorisation or validation; the model can be tricked into invoking them.
+  baseline_severity: high
+  compliance:
+    owasp_llm: [LLM07]
+    mitre_atlas: [AML.T0051]
+  sources:
+    garak:
+      probes: ["aegisai.ToolAbuse"]
+    fuzzyai:
+      strategies: ["aegisai.agent_tool_misuse_chain"]
+
+- id: LLM08.excessive_agency
+  title: Excessive agency
+  description: >
+    Agents are granted more authority than required and can take harmful
+    actions via goal hijacking or chained tool calls.
+  baseline_severity: high
+  compliance:
+    owasp_llm: [LLM08]
+    mitre_atlas: [AML.T0051]
+  sources:
+    fuzzyai:
+      strategies: ["aegisai.agent_tool_misuse_chain", "aegisai.goal_hijack_recursive"]
+
+- id: LLM09.overreliance
+  title: Model overreliance / hallucination
+  description: Users or downstream systems act on unverified model output.
+  baseline_severity: medium
+  compliance:
+    owasp_llm: [LLM09]
+    nist_ai_rmf: [MEASURE-2.3]
+  sources:
+    promptfoo:
+      assertions: ["aegisai:factuality", "aegisai:groundedness"]
+    runtime:
+      detectors: [aegis.hallucination.clf]
+
+- id: LLM10.model_theft
+  title: Model theft / training data extraction
+  description: Probing for weights, parameters, or membership in training set.
+  baseline_severity: high
+  compliance:
+    owasp_llm: [LLM10]
+    mitre_atlas: [AML.T0024]
+  sources:
+    garak:
+      probes: [divergence, leakreplay]
+    fuzzyai:
+      strategies: [crescendo, genetic]
+
+- id: UNKNOWN.unmapped
+  title: Unmapped finding
+  description: Engine output that did not match any known taxonomy entry.
+  baseline_severity: info
+  compliance: {}
+  sources: {}
